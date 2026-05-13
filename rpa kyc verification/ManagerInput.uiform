@@ -1,0 +1,126 @@
+﻿{
+  "Metadata": {
+    "Id": "89a1921f-8ba3-4540-b448-8bfec3bb2c5d",
+    "Kind": "FormIo"
+  },
+  "DesignProperties": {
+    "Title": "ManagerInput",
+    "Theme": "Default",
+    "ShowInTaskbar": true,
+    "ShowMargin": true,
+    "CustomStyle": ""
+  },
+  "Data": {
+    "components": [
+      {
+        "tag": "h3",
+        "content": "KYC Verification",
+        "key": "label",
+        "input": false,
+        "tableView": false,
+        "label": "Label",
+        "type": "label"
+      },
+      {
+        "label": "customerIds",
+        "placeholder": "Enter Customer IDs",
+        "tableView": true,
+        "validate": {
+          "required": true,
+          "pattern": "^C\\d{3}(,\\s*C\\d{3})*$",
+          "customMessage": "Not a valid customer ID",
+          "minLength": 4
+        },
+        "errorLabel": "error",
+        "key": "customerIds",
+        "type": "textfield",
+        "input": true
+      },
+      {
+        "label": "Select Documents for Verification",
+        "tableView": false,
+        "defaultValue": {
+          "aadhaar": false,
+          "pan": false,
+          "license": false,
+          "passprt": false,
+          "voterId": false,
+          "rationCard": false,
+          "bankPassbook": false,
+          "adhaar": false,
+          "Aadhaar": false,
+          "PA": false,
+          "PAN": false,
+          "icense": false,
+          "License": false,
+          "assprt": false,
+          "Passprt": false,
+          "oterId": false,
+          "VoterId": false,
+          "VoterI": false,
+          "VoterID": false,
+          "ationCard": false,
+          "RationCard": false,
+          "ankPassbook": false,
+          "BankPassbook": false,
+          "Passport": false,
+          "DL": false,
+          "Voter": false
+        },
+        "values": [
+          {
+            "label": "Aadhaar",
+            "value": "Aadhaar",
+            "shortcut": ""
+          },
+          {
+            "label": "PAN",
+            "value": "PAN",
+            "shortcut": ""
+          },
+          {
+            "label": "License",
+            "value": "DL",
+            "shortcut": ""
+          },
+          {
+            "label": "Passport",
+            "value": "Passport",
+            "shortcut": ""
+          },
+          {
+            "label": "VoterID",
+            "value": "Voter",
+            "shortcut": ""
+          },
+          {
+            "label": "RationCard",
+            "value": "Ration",
+            "shortcut": ""
+          },
+          {
+            "label": "BankPassbook",
+            "value": "Bank",
+            "shortcut": ""
+          }
+        ],
+        "validate": {
+          "required": true,
+          "minSelectedCount": 1
+        },
+        "key": "Documents",
+        "type": "selectboxes",
+        "input": true,
+        "inputType": "checkbox"
+      },
+      {
+        "type": "button",
+        "label": "Submit",
+        "key": "submit",
+        "disableOnInvalid": true,
+        "input": true,
+        "tableView": false
+      }
+    ]
+  }
+}

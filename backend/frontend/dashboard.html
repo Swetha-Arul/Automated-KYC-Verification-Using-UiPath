@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KYC Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar">
+    <h1>KYC Verification Portal</h1>
+    <div class="user-info">
+      <span id="user-email"></span>
+      <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+  </nav>
+
+  <div class="dashboard">
+    <!-- Message -->
+    <div id="msg" class="msg"></div>
+
+    <!-- Status Banner -->
+    <div id="status-banner" class="status-banner"></div>
+
+    <!-- Customer Info -->
+    <div class="card" id="card-customer">
+      <h3>Your Details</h3>
+      <div class="customer-info" id="customer-info" style="display:block"></div>
+    </div>
+
+    <!-- Step 1: Upload Documents -->
+    <div class="card" id="card-upload">
+      <h3>Step 1 — Upload Your Documents</h3>
+      <p style="font-size:0.85rem;color:#888;margin-bottom:14px">
+        Upload scanned copies (JPG, PNG, PDF — max 5 MB each)
+      </p>
+      <div class="upload-grid" id="upload-grid"></div>
+    </div>
+
+    <!-- Step 2: Submit -->
+    <div class="card submit-section" id="card-submit">
+      <h3>Step 2 — Submit for Verification</h3>
+      <p style="font-size:0.88rem;color:#666;margin-bottom:18px">
+        Once all documents are uploaded, click submit to start the KYC verification process.
+      </p>
+      <button class="btn-submit" id="btn-submit" onclick="submitKYC()">
+        Submit for Verification
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const API = "";
+    const TOKEN = localStorage.getItem("token");
+    const CUSTOMER_ID = localStorage.getItem("customer_id");
+    const DOC_TYPES = [
+      { key: "aadhar_card", label: "Aadhaar Card" },
+      { key: "pan_card", label: "PAN Card" },
+      { key: "license", label: "Driving License" },
+      { key: "passport", label: "Passport" },
+      { key: "bank_passbook", label: "Bank Passbook" },
+      { key: "voter_id", label: "Voter ID" },
+      { key: "ration_card", label: "Ration Card" },
+    ];
+
+    let uploadedDocs = new Set();
+
+    // Auth guard
+    if (!TOKEN || !CUSTOMER_ID) {
+      window.location.href = "/static/index.html";
+    }
+
+    document.getElementById("user-email").textContent =
+      localStorage.getItem("email") || "";
+
+    function logout() {
+      localStorage.removeItem("token");
+      localStorage.removeItem("email");
+      localStorage.removeItem("customer_id");
+      window.location.href = "/static/index.html";
+    }
+
+    function authHeaders() {
+      return { Authorization: "Bearer " + TOKEN };
+    }
+
+    function showMsg(text, type) {
+      const el = document.getElementById("msg");
+      el.textContent = text;
+      el.className = "msg " + type;
+      setTimeout(() => { el.className = "msg"; }, 5000);
+    }
+
+    function showStatus(st) {
+      const el = document.getElementById("status-banner");
+      el.className = "status-banner";
+      const labels = {
+        pending: "Status: Pending — Upload your documents and submit.",
+        processing: "Status: Processing — Your KYC is being verified by our system.",
+        verified: "Status: Verified — Your KYC has been approved!",
+        rejected: "Status: Rejected — Please re-upload correct documents.",
+      };
+      el.textContent = labels[st] || "Status: " + st;
+      el.classList.add(st);
+    }
+    let statusInterval;
+
+    async function fetchStatus() {
+      try {
+        const res = await fetch(API + "/kyc/status/" + encodeURIComponent(CUSTOMER_ID), {
+          headers: authHeaders(),
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          showStatus(data.status);
+
+          // stop polling when done
+          if (data.status === "verified" || data.status === "rejected") {
+            clearInterval(statusInterval);
+            document.getElementById("card-submit").style.display = "none";
+          }
+        }
+      } catch (err) {
+        console.error("Polling error:", err);
+      }
+    }
+    // Load customer info and KYC status on page load
+    async function init() {
+      try {
+        const custRes = await fetch(API + "/kyc/customer/" + encodeURIComponent(CUSTOMER_ID), {
+          headers: authHeaders(),
+        });
+        if (!custRes.ok) throw new Error("Could not load customer details");
+        const custData = await custRes.json();
+
+        const infoEl = document.getElementById("customer-info");
+        infoEl.innerHTML =
+          '<p class="name">' + escapeHtml(custData.name) + '</p>' +
+          "<p>Customer ID: " + escapeHtml(custData.customer_id) + "</p>" +
+          "<p>DOB: " + escapeHtml(custData.dob || "N/A") + "</p>";
+
+        // Check existing KYC status
+        const statusRes = await fetch(API + "/kyc/status/" + encodeURIComponent(CUSTOMER_ID), {
+          headers: authHeaders(),
+        });
+        if (statusRes.ok) {
+          const statusData = await statusRes.json();
+          showStatus(statusData.status);
+          uploadedDocs = new Set(statusData.documents || []);
+
+          if (statusData.status === "verified") {
+            document.getElementById("card-submit").style.display = "none";
+          }
+          if (statusData.status === "processing") {
+            document.getElementById("card-submit").style.display = "none";
+          }
+        }
+
+        renderUploadGrid();
+      } catch (err) {
+        showMsg(err.message, "error");
+      }
+    }
+
+    function renderUploadGrid() {
+      const grid = document.getElementById("upload-grid");
+      grid.innerHTML = "";
+
+      DOC_TYPES.forEach((doc) => {
+        const isUploaded = uploadedDocs.has(doc.key);
+        const div = document.createElement("div");
+        div.className = "upload-item" + (isUploaded ? " uploaded" : "");
+        div.id = "upload-" + doc.key;
+        div.innerHTML =
+          '<label>' + doc.label + '</label>' +
+          (isUploaded ? '<span class="status-icon">&#10003;</span>' : '') +
+          '<input type="file" id="file-' + doc.key + '" accept=".jpg,.jpeg,.png,.pdf" onchange="uploadFile(\'' + doc.key + '\')" />' +
+          '<span class="upload-btn" onclick="document.getElementById(\'file-' + doc.key + '\').click()">' +
+          (isUploaded ? "Re-upload" : "Choose File") + "</span>" +
+          (isUploaded ? '<span class="remove-btn" onclick="removeFile(\'' + doc.key + '\')">Remove</span>' : '') +
+          '<div class="file-name" id="fname-' + doc.key + '">' +
+          (isUploaded ? "Uploaded" : "No file selected") + "</div>";
+        grid.appendChild(div);
+      });
+    }
+
+    async function uploadFile(docType) {
+      const fileInput = document.getElementById("file-" + docType);
+      const file = fileInput.files[0];
+      if (!file) return;
+
+      if (file.size > 5 * 1024 * 1024) {
+        return showMsg("File too large. Max 5 MB.", "error");
+      }
+
+      const fnameEl = document.getElementById("fname-" + docType);
+      fnameEl.textContent = "Uploading...";
+
+      const formData = new FormData();
+      formData.append("customer_id", CUSTOMER_ID);
+      formData.append("doc_type", docType);
+      formData.append("file", file);
+
+      try {
+        const res = await fetch(API + "/kyc/upload", {
+          method: "POST",
+          headers: authHeaders(),
+          body: formData,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Upload failed");
+
+        uploadedDocs.add(docType);
+        renderUploadGrid();
+        showMsg(data.message, "success");
+      } catch (err) {
+        fnameEl.textContent = "Upload failed";
+        showMsg(err.message, "error");
+      }
+    }
+
+    async function removeFile(docType) {
+      if (!confirm("Remove this document?")) return;
+
+      const fnameEl = document.getElementById("fname-" + docType);
+      fnameEl.textContent = "Removing...";
+
+      const formData = new FormData();
+      formData.append("customer_id", CUSTOMER_ID);
+      formData.append("doc_type", docType);
+
+      try {
+        const res = await fetch(API + "/kyc/upload", {
+          method: "DELETE",
+          headers: authHeaders(),
+          body: formData,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Remove failed");
+
+        uploadedDocs.delete(docType);
+        renderUploadGrid();
+        showMsg(data.message, "success");
+      } catch (err) {
+        fnameEl.textContent = "Remove failed";
+        showMsg(err.message, "error");
+      }
+    }
+
+    async function submitKYC() {
+      if (uploadedDocs.size === 0)
+        return showMsg("Upload at least one document before submitting", "error");
+
+      const btn = document.getElementById("btn-submit");
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Submitting...';
+
+      const formData = new FormData();
+      formData.append("customer_id", CUSTOMER_ID);
+
+      try {
+        const res = await fetch(API + "/kyc/submit", {
+          method: "POST",
+          headers: authHeaders(),
+          body: formData,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Submission failed");
+
+        showMsg(data.message, "success");
+        showStatus("processing");
+        document.getElementById("card-submit").style.display = "none";
+      } catch (err) {
+        showMsg(err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Submit for Verification";
+      }
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement("div");
+      div.appendChild(document.createTextNode(str));
+      return div.innerHTML;
+    }
+
+    // Initialize
+    init();
+  </script>
+</body>
+</html>

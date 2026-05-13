@@ -1,0 +1,26 @@
+# Python virtual environment
+backend/venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Environment variables
+backend/.env
+
+# Runtime uploaded files
+backend/uploads/*
+
+# UiPath temporary/system folders
+rpa kyc verification/.local/
+rpa kyc verification/.objects/
+rpa kyc verification/.project/
+rpa kyc verification/.settings/
+rpa kyc verification/.tmh/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Zip files
+*.zip
